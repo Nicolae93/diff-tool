@@ -1,0 +1,1184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DiffLens — Visual Text Comparator</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=DM+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-tertiary: #1c2128;
+    --bg-panel: #0d1117;
+    --border: #30363d;
+    --border-active: #58a6ff;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --text-muted: #484f58;
+    --accent: #58a6ff;
+    --accent-glow: rgba(88, 166, 255, 0.15);
+    --del-bg: rgba(248, 81, 73, 0.15);
+    --del-bg-strong: rgba(248, 81, 73, 0.30);
+    --del-text: #ffa198;
+    --del-border: rgba(248, 81, 73, 0.4);
+    --add-bg: rgba(63, 185, 80, 0.15);
+    --add-bg-strong: rgba(63, 185, 80, 0.30);
+    --add-text: #7ee787;
+    --add-border: rgba(63, 185, 80, 0.4);
+    --mod-bg: rgba(210, 153, 34, 0.12);
+    --mod-bg-strong: rgba(210, 153, 34, 0.28);
+    --mod-text: #e3b341;
+    --mod-border: rgba(210, 153, 34, 0.4);
+    --gutter-bg: #161b22;
+    --highlight-line: rgba(88, 166, 255, 0.08);
+    --scrollbar-thumb: #30363d;
+    --scrollbar-track: #0d1117;
+    --connector-del: rgba(248, 81, 73, 0.35);
+    --connector-add: rgba(63, 185, 80, 0.35);
+    --connector-mod: rgba(210, 153, 34, 0.35);
+    --font-mono: 'JetBrains Mono', 'Cascadia Code', 'Fira Code', monospace;
+    --font-sans: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+    --line-height: 22px;
+    --gutter-width: 52px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: var(--font-sans);
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* ─── Header ─── */
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 20px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+    z-index: 10;
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .logo-icon {
+    width: 28px;
+    height: 28px;
+    background: linear-gradient(135deg, var(--accent), #a371f7);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: 700;
+    color: #fff;
+    letter-spacing: -0.5px;
+  }
+
+  .logo-text {
+    font-weight: 700;
+    font-size: 16px;
+    letter-spacing: -0.3px;
+    color: var(--text-primary);
+  }
+
+  .logo-text span {
+    color: var(--text-secondary);
+    font-weight: 400;
+    margin-left: 6px;
+    font-size: 12px;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s ease;
+    white-space: nowrap;
+  }
+
+  .btn:hover {
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    border-color: var(--text-muted);
+  }
+
+  .btn.primary {
+    background: var(--accent);
+    color: #fff;
+    border-color: var(--accent);
+  }
+
+  .btn.primary:hover {
+    background: #79c0ff;
+    border-color: #79c0ff;
+  }
+
+  .btn svg { width: 14px; height: 14px; }
+
+  .nav-group {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    background: var(--bg-primary);
+    border-radius: 6px;
+    padding: 2px;
+    border: 1px solid var(--border);
+  }
+
+  .nav-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 30px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .nav-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+  .nav-btn:disabled { opacity: 0.3; cursor: default; }
+  .nav-btn:disabled:hover { background: transparent; color: var(--text-secondary); }
+  .nav-btn svg { width: 14px; height: 14px; }
+
+  .change-counter {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--text-muted);
+    padding: 0 8px;
+    min-width: 40px;
+    text-align: center;
+  }
+
+  .separator {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    margin: 0 6px;
+  }
+
+  /* ─── Stats Bar ─── */
+  .stats-bar {
+    display: flex;
+    align-items: center;
+    padding: 6px 20px;
+    background: var(--bg-tertiary);
+    border-bottom: 1px solid var(--border);
+    gap: 16px;
+    flex-shrink: 0;
+    font-size: 11.5px;
+    font-family: var(--font-mono);
+  }
+
+  .stat {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    color: var(--text-secondary);
+  }
+
+  .stat .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .stat .dot.del { background: var(--del-text); }
+  .stat .dot.add { background: var(--add-text); }
+  .stat .dot.mod { background: var(--mod-text); }
+  .stat .dot.eq { background: var(--text-muted); }
+
+  .stat-spacer { flex: 1; }
+
+  .mode-toggle {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .toggle-switch {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .toggle-switch.active {
+    background: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .toggle-switch::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    background: var(--text-primary);
+    border-radius: 50%;
+    transition: transform 0.2s;
+  }
+
+  .toggle-switch.active::after { transform: translateX(14px); }
+
+  /* ─── Main Content ─── */
+  .main {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ─── Input Mode ─── */
+  .input-mode {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .input-panels {
+    flex: 1;
+    display: flex;
+    gap: 0;
+    overflow: hidden;
+  }
+
+  .input-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    border-right: 1px solid var(--border);
+  }
+
+  .input-panel:last-child { border-right: none; }
+
+  .panel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 14px;
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .panel-title {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+  }
+
+  .panel-actions {
+    display: flex;
+    gap: 4px;
+  }
+
+  .panel-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    border: none;
+    background: transparent;
+    color: var(--text-muted);
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+
+  .panel-btn:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+  .panel-btn svg { width: 13px; height: 13px; }
+
+  .input-panel textarea {
+    flex: 1;
+    background: var(--bg-panel);
+    border: none;
+    color: var(--text-primary);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: var(--line-height);
+    padding: 12px 16px;
+    resize: none;
+    outline: none;
+    tab-size: 4;
+  }
+
+  .input-panel textarea::placeholder {
+    color: var(--text-muted);
+    font-style: italic;
+  }
+
+  /* ─── Diff Mode ─── */
+  .diff-mode {
+    flex: 1;
+    display: none;
+    overflow: hidden;
+  }
+
+  .diff-mode.active { display: flex; }
+  .input-mode.hidden { display: none; }
+
+  .diff-container {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  .diff-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    min-width: 0;
+  }
+
+  .diff-scroll {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+
+  .diff-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+  .diff-scroll::-webkit-scrollbar-track { background: var(--scrollbar-track); }
+  .diff-scroll::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 4px;
+  }
+
+  .diff-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+  }
+
+  .diff-line {
+    height: var(--line-height);
+    line-height: var(--line-height);
+    font-family: var(--font-mono);
+    font-size: 13px;
+    transition: background 0.1s;
+  }
+
+  .diff-line:hover { filter: brightness(1.15); }
+
+  .diff-line.active-change { outline: 1px solid var(--accent); outline-offset: -1px; }
+
+  .line-gutter {
+    width: var(--gutter-width);
+    min-width: var(--gutter-width);
+    max-width: var(--gutter-width);
+    text-align: right;
+    padding: 0 10px 0 8px;
+    color: var(--text-muted);
+    background: var(--gutter-bg);
+    font-size: 11.5px;
+    user-select: none;
+    border-right: 1px solid var(--border);
+    vertical-align: top;
+  }
+
+  .line-content {
+    padding: 0 12px;
+    white-space: pre;
+    vertical-align: top;
+  }
+
+  /* Line type colors */
+  .diff-line.del { background: var(--del-bg); }
+  .diff-line.del .line-gutter { background: var(--del-bg); color: var(--del-text); }
+  .diff-line.del .line-content { color: var(--del-text); }
+
+  .diff-line.add { background: var(--add-bg); }
+  .diff-line.add .line-gutter { background: var(--add-bg); color: var(--add-text); }
+  .diff-line.add .line-content { color: var(--add-text); }
+
+  .diff-line.mod { background: var(--mod-bg); }
+  .diff-line.mod .line-gutter { background: var(--mod-bg); color: var(--mod-text); }
+  .diff-line.mod .line-content { color: var(--mod-text); }
+
+  .diff-line.empty { background: var(--bg-tertiary); }
+  .diff-line.empty .line-gutter { background: var(--bg-tertiary); }
+  .diff-line.empty .line-content {
+    color: var(--text-muted);
+    font-style: italic;
+    opacity: 0.4;
+  }
+
+  /* Inline char highlighting */
+  .char-del {
+    background: var(--del-bg-strong);
+    border-radius: 2px;
+    padding: 1px 0;
+  }
+
+  .char-add {
+    background: var(--add-bg-strong);
+    border-radius: 2px;
+    padding: 1px 0;
+  }
+
+  /* ─── Connector / Gutter between panels ─── */
+  .connector-gutter {
+    width: 48px;
+    min-width: 48px;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border);
+    border-right: 1px solid var(--border);
+    position: relative;
+    flex-shrink: 0;
+    overflow: hidden;
+  }
+
+  .connector-gutter svg {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    pointer-events: none;
+  }
+
+  /* ─── Minimap ─── */
+  .minimap {
+    width: 40px;
+    min-width: 40px;
+    background: var(--bg-secondary);
+    border-left: 1px solid var(--border);
+    position: relative;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .minimap-block {
+    position: absolute;
+    left: 4px;
+    right: 4px;
+    border-radius: 2px;
+    min-height: 2px;
+    transition: opacity 0.15s;
+  }
+
+  .minimap-block.del { background: var(--del-text); opacity: 0.5; }
+  .minimap-block.add { background: var(--add-text); opacity: 0.5; }
+  .minimap-block.mod { background: var(--mod-text); opacity: 0.5; }
+
+  .minimap-viewport {
+    position: absolute;
+    left: 0;
+    right: 0;
+    background: rgba(255,255,255,0.06);
+    border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 2px;
+    pointer-events: none;
+  }
+
+  /* ─── Empty State ─── */
+  .empty-state {
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-direction: column;
+    gap: 12px;
+    color: var(--text-muted);
+  }
+
+  .empty-state svg { width: 48px; height: 48px; opacity: 0.3; }
+  .empty-state p { font-size: 13px; }
+
+  /* ─── Keyboard hints ─── */
+  kbd {
+    display: inline-block;
+    padding: 1px 5px;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-muted);
+    background: var(--bg-primary);
+    border: 1px solid var(--border);
+    border-radius: 3px;
+    line-height: 1.4;
+  }
+
+  /* ─── Animations ─── */
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .diff-mode.active { animation: fadeIn 0.2s ease; }
+
+  /* ─── Responsive ─── */
+  @media (max-width: 768px) {
+    .header { padding: 10px 12px; }
+    .toolbar .btn span { display: none; }
+    .stats-bar { padding: 6px 12px; gap: 10px; overflow-x: auto; }
+    .connector-gutter { width: 24px; min-width: 24px; }
+    .minimap { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<div class="header">
+  <div class="logo">
+    <div class="logo-icon">D</div>
+    <div class="logo-text">DiffLens<span>Visual Comparator</span></div>
+  </div>
+  <div class="toolbar">
+    <button class="btn" id="btnSwap" title="Swap panels">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 16V4m0 0L3 8m4-4l4 4M17 8v12m0 0l4-4m-4 4l-4-4"/></svg>
+      <span>Swap</span>
+    </button>
+    <button class="btn" id="btnClear" title="Clear all">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      <span>Clear</span>
+    </button>
+    <div class="separator"></div>
+    <div class="nav-group">
+      <button class="nav-btn" id="btnPrev" title="Previous change (↑)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 15l-6-6-6 6"/></svg>
+      </button>
+      <div class="change-counter" id="changeCounter">—</div>
+      <button class="nav-btn" id="btnNext" title="Next change (↓)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9l6 6 6-6"/></svg>
+      </button>
+    </div>
+    <div class="separator"></div>
+    <button class="btn primary" id="btnCompare">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+      <span>Compare</span>
+    </button>
+    <button class="btn" id="btnEdit" style="display:none">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 00-2 2v14a2 2 0 002 2h14a2 2 0 002-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 013 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+      <span>Edit</span>
+    </button>
+  </div>
+</div>
+
+<!-- Stats -->
+<div class="stats-bar" id="statsBar">
+  <div class="stat"><div class="dot eq"></div><span id="statEqual">0 unchanged</span></div>
+  <div class="stat"><div class="dot mod"></div><span id="statMod">0 modified</span></div>
+  <div class="stat"><div class="dot del"></div><span id="statDel">0 deleted</span></div>
+  <div class="stat"><div class="dot add"></div><span id="statAdd">0 added</span></div>
+  <div class="stat-spacer"></div>
+  <div class="mode-toggle">
+    <span>Sync scroll</span>
+    <div class="toggle-switch active" id="toggleSync"></div>
+  </div>
+  <div class="mode-toggle">
+    <span>Char diff</span>
+    <div class="toggle-switch active" id="toggleCharDiff"></div>
+  </div>
+</div>
+
+<!-- Input Mode -->
+<div class="main">
+  <div class="input-mode" id="inputMode">
+    <div class="input-panels">
+      <div class="input-panel">
+        <div class="panel-header">
+          <div class="panel-title">Original</div>
+          <div class="panel-actions">
+            <button class="panel-btn" title="Paste from clipboard" onclick="pasteClipboard('left')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            </button>
+          </div>
+        </div>
+        <textarea id="textLeft" placeholder="Paste or type the original text here..." spellcheck="false"></textarea>
+      </div>
+      <div class="input-panel">
+        <div class="panel-header">
+          <div class="panel-title">Modified</div>
+          <div class="panel-actions">
+            <button class="panel-btn" title="Paste from clipboard" onclick="pasteClipboard('right')">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 4h2a2 2 0 012 2v14a2 2 0 01-2 2H6a2 2 0 01-2-2V6a2 2 0 012-2h2"/><rect x="8" y="2" width="8" height="4" rx="1"/></svg>
+            </button>
+          </div>
+        </div>
+        <textarea id="textRight" placeholder="Paste or type the modified text here..." spellcheck="false"></textarea>
+      </div>
+    </div>
+  </div>
+
+  <!-- Diff Mode -->
+  <div class="diff-mode" id="diffMode">
+    <div class="diff-container">
+      <div class="diff-panel" id="panelLeft">
+        <div class="panel-header">
+          <div class="panel-title">Original</div>
+        </div>
+        <div class="diff-scroll" id="scrollLeft">
+          <table class="diff-table" id="diffLeft"></table>
+        </div>
+      </div>
+      <div class="connector-gutter" id="connectorGutter">
+        <svg id="connectorSvg"></svg>
+      </div>
+      <div class="diff-panel" id="panelRight">
+        <div class="panel-header">
+          <div class="panel-title">Modified</div>
+        </div>
+        <div class="diff-scroll" id="scrollRight">
+          <table class="diff-table" id="diffRight"></table>
+        </div>
+      </div>
+      <div class="minimap" id="minimap"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+// ─── State ───
+let diffResult = [];
+let changeIndices = [];
+let currentChangeIdx = -1;
+let syncScroll = true;
+let charDiffEnabled = true;
+let isScrolling = false;
+
+// ─── Elements ───
+const textLeft = document.getElementById('textLeft');
+const textRight = document.getElementById('textRight');
+const inputMode = document.getElementById('inputMode');
+const diffMode = document.getElementById('diffMode');
+const diffLeft = document.getElementById('diffLeft');
+const diffRight = document.getElementById('diffRight');
+const scrollLeft = document.getElementById('scrollLeft');
+const scrollRight = document.getElementById('scrollRight');
+const connectorSvg = document.getElementById('connectorSvg');
+const connectorGutter = document.getElementById('connectorGutter');
+const minimap = document.getElementById('minimap');
+const btnCompare = document.getElementById('btnCompare');
+const btnEdit = document.getElementById('btnEdit');
+const btnClear = document.getElementById('btnClear');
+const btnSwap = document.getElementById('btnSwap');
+const btnPrev = document.getElementById('btnPrev');
+const btnNext = document.getElementById('btnNext');
+const changeCounter = document.getElementById('changeCounter');
+const toggleSync = document.getElementById('toggleSync');
+const toggleCharDiff = document.getElementById('toggleCharDiff');
+
+// ─── LCS-based Diff (Myers-like) ───
+function computeDiff(a, b) {
+  const m = a.length, n = b.length;
+
+  // Build LCS table
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = 1; i <= m; i++) {
+    for (let j = 1; j <= n; j++) {
+      dp[i][j] = a[i-1] === b[j-1]
+        ? dp[i-1][j-1] + 1
+        : Math.max(dp[i-1][j], dp[i][j-1]);
+    }
+  }
+
+  // Backtrack
+  const ops = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i-1] === b[j-1]) {
+      ops.push({ type: 'equal', left: i-1, right: j-1 });
+      i--; j--;
+    } else if (j > 0 && (i === 0 || dp[i][j-1] >= dp[i-1][j])) {
+      ops.push({ type: 'add', right: j-1 });
+      j--;
+    } else {
+      ops.push({ type: 'del', left: i-1 });
+      i--;
+    }
+  }
+  ops.reverse();
+
+  // Group sequential del+add into 'mod' where possible
+  const result = [];
+  let idx = 0;
+  while (idx < ops.length) {
+    if (ops[idx].type === 'del') {
+      const delStart = idx;
+      while (idx < ops.length && ops[idx].type === 'del') idx++;
+      const addStart = idx;
+      while (idx < ops.length && ops[idx].type === 'add') idx++;
+      const dels = ops.slice(delStart, addStart);
+      const adds = ops.slice(addStart, idx);
+
+      const pairs = Math.min(dels.length, adds.length);
+      for (let k = 0; k < pairs; k++) {
+        result.push({
+          type: 'mod',
+          leftIdx: dels[k].left,
+          rightIdx: adds[k].right,
+          leftLine: a[dels[k].left],
+          rightLine: b[adds[k].right]
+        });
+      }
+      for (let k = pairs; k < dels.length; k++) {
+        result.push({ type: 'del', leftIdx: dels[k].left, line: a[dels[k].left] });
+      }
+      for (let k = pairs; k < adds.length; k++) {
+        result.push({ type: 'add', rightIdx: adds[k].right, line: b[adds[k].right] });
+      }
+    } else if (ops[idx].type === 'add') {
+      result.push({ type: 'add', rightIdx: ops[idx].right, line: b[ops[idx].right] });
+      idx++;
+    } else {
+      result.push({
+        type: 'equal',
+        leftIdx: ops[idx].left,
+        rightIdx: ops[idx].right,
+        line: a[ops[idx].left]
+      });
+      idx++;
+    }
+  }
+
+  return result;
+}
+
+// ─── Character-level diff ───
+function charDiff(a, b) {
+  const m = a.length, n = b.length;
+  if (m * n > 100000) return null; // skip for very long lines
+
+  const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+  for (let i = 1; i <= m; i++)
+    for (let j = 1; j <= n; j++)
+      dp[i][j] = a[i-1] === b[j-1] ? dp[i-1][j-1] + 1 : Math.max(dp[i-1][j], dp[i][j-1]);
+
+  const ops = [];
+  let i = m, j = n;
+  while (i > 0 || j > 0) {
+    if (i > 0 && j > 0 && a[i-1] === b[j-1]) {
+      ops.push({ type: 'eq', ch: a[i-1] }); i--; j--;
+    } else if (j > 0 && (i === 0 || dp[i][j-1] >= dp[i-1][j])) {
+      ops.push({ type: 'add', ch: b[j-1] }); j--;
+    } else {
+      ops.push({ type: 'del', ch: a[i-1] }); i--;
+    }
+  }
+  ops.reverse();
+  return ops;
+}
+
+function renderCharDiff(ops, side) {
+  let html = '';
+  let inSpan = false;
+  const targetType = side === 'left' ? 'del' : 'add';
+  const cls = side === 'left' ? 'char-del' : 'char-add';
+
+  for (const op of ops) {
+    if (op.type === targetType) {
+      if (!inSpan) { html += `<span class="${cls}">`; inSpan = true; }
+      html += escapeHtml(op.ch);
+    } else if (op.type === 'eq') {
+      if (inSpan) { html += '</span>'; inSpan = false; }
+      html += escapeHtml(op.ch);
+    }
+    // skip the other side
+  }
+  if (inSpan) html += '</span>';
+  return html;
+}
+
+function escapeHtml(str) {
+  return str.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+
+// ─── Render Diff ───
+function renderDiff() {
+  const leftLines = textLeft.value.split('\n');
+  const rightLines = textRight.value.split('\n');
+
+  diffResult = computeDiff(leftLines, rightLines);
+
+  let leftHtml = '', rightHtml = '';
+  let stats = { equal: 0, mod: 0, del: 0, add: 0 };
+  changeIndices = [];
+  let lineIdx = 0;
+
+  for (const op of diffResult) {
+    const isChange = op.type !== 'equal';
+    if (isChange) changeIndices.push(lineIdx);
+
+    if (op.type === 'equal') {
+      stats.equal++;
+      const n1 = op.leftIdx + 1, n2 = op.rightIdx + 1;
+      const c = escapeHtml(op.line);
+      leftHtml  += `<tr class="diff-line eq" data-idx="${lineIdx}"><td class="line-gutter">${n1}</td><td class="line-content">${c}</td></tr>`;
+      rightHtml += `<tr class="diff-line eq" data-idx="${lineIdx}"><td class="line-gutter">${n2}</td><td class="line-content">${c}</td></tr>`;
+    } else if (op.type === 'mod') {
+      stats.mod++;
+      const n1 = op.leftIdx + 1, n2 = op.rightIdx + 1;
+      let leftContent, rightContent;
+
+      if (charDiffEnabled) {
+        const cd = charDiff(op.leftLine, op.rightLine);
+        if (cd) {
+          leftContent = renderCharDiff(cd, 'left');
+          rightContent = renderCharDiff(cd, 'right');
+        } else {
+          leftContent = escapeHtml(op.leftLine);
+          rightContent = escapeHtml(op.rightLine);
+        }
+      } else {
+        leftContent = escapeHtml(op.leftLine);
+        rightContent = escapeHtml(op.rightLine);
+      }
+
+      leftHtml  += `<tr class="diff-line mod" data-idx="${lineIdx}"><td class="line-gutter">${n1}</td><td class="line-content">${leftContent}</td></tr>`;
+      rightHtml += `<tr class="diff-line mod" data-idx="${lineIdx}"><td class="line-gutter">${n2}</td><td class="line-content">${rightContent}</td></tr>`;
+    } else if (op.type === 'del') {
+      stats.del++;
+      leftHtml  += `<tr class="diff-line del" data-idx="${lineIdx}"><td class="line-gutter">${op.leftIdx + 1}</td><td class="line-content">${escapeHtml(op.line)}</td></tr>`;
+      rightHtml += `<tr class="diff-line empty" data-idx="${lineIdx}"><td class="line-gutter"></td><td class="line-content"></td></tr>`;
+    } else if (op.type === 'add') {
+      stats.add++;
+      leftHtml  += `<tr class="diff-line empty" data-idx="${lineIdx}"><td class="line-gutter"></td><td class="line-content"></td></tr>`;
+      rightHtml += `<tr class="diff-line add" data-idx="${lineIdx}"><td class="line-gutter">${op.rightIdx + 1}</td><td class="line-content">${escapeHtml(op.line)}</td></tr>`;
+    }
+    lineIdx++;
+  }
+
+  diffLeft.innerHTML = leftHtml;
+  diffRight.innerHTML = rightHtml;
+
+  // Stats
+  document.getElementById('statEqual').textContent = `${stats.equal} unchanged`;
+  document.getElementById('statMod').textContent = `${stats.mod} modified`;
+  document.getElementById('statDel').textContent = `${stats.del} deleted`;
+  document.getElementById('statAdd').textContent = `${stats.add} added`;
+
+  currentChangeIdx = -1;
+  updateChangeCounter();
+  renderConnectors();
+  renderMinimap();
+
+  // Switch views
+  inputMode.classList.add('hidden');
+  diffMode.classList.add('active');
+  btnCompare.style.display = 'none';
+  btnEdit.style.display = '';
+}
+
+// ─── Connectors ───
+function renderConnectors() {
+  const gutterRect = connectorGutter.getBoundingClientRect();
+  const h = scrollLeft.scrollHeight;
+  connectorSvg.setAttribute('height', h);
+  connectorSvg.setAttribute('viewBox', `0 0 48 ${h}`);
+
+  let paths = '';
+  const leftRows = diffLeft.querySelectorAll('tr');
+  const rightRows = diffRight.querySelectorAll('tr');
+
+  for (let i = 0; i < leftRows.length; i++) {
+    const lr = leftRows[i], rr = rightRows[i];
+    if (!lr || !rr) continue;
+
+    let color = null;
+    if (lr.classList.contains('del') || lr.classList.contains('empty') && rr.classList.contains('add')) {
+      if (lr.classList.contains('del')) color = 'var(--connector-del)';
+      if (rr.classList.contains('add')) color = 'var(--connector-add)';
+    }
+    if (lr.classList.contains('mod')) color = 'var(--connector-mod)';
+
+    if (color) {
+      const y = lr.offsetTop;
+      const lineH = lr.offsetHeight;
+      paths += `<rect x="0" y="${y}" width="48" height="${lineH}" fill="${color}" />`;
+    }
+  }
+
+  connectorSvg.innerHTML = paths;
+}
+
+// ─── Minimap ───
+function renderMinimap() {
+  minimap.innerHTML = '';
+  const totalLines = diffResult.length;
+  if (!totalLines) return;
+
+  const mapH = minimap.clientHeight;
+
+  for (let i = 0; i < diffResult.length; i++) {
+    const op = diffResult[i];
+    if (op.type === 'equal') continue;
+
+    const block = document.createElement('div');
+    block.className = 'minimap-block ' + (op.type === 'mod' ? 'mod' : op.type === 'del' ? 'del' : 'add');
+    const top = (i / totalLines) * mapH;
+    const height = Math.max(2, mapH / totalLines);
+    block.style.top = top + 'px';
+    block.style.height = height + 'px';
+    minimap.appendChild(block);
+  }
+
+  // Viewport indicator
+  const vp = document.createElement('div');
+  vp.className = 'minimap-viewport';
+  vp.id = 'minimapViewport';
+  minimap.appendChild(vp);
+  updateMinimapViewport();
+}
+
+function updateMinimapViewport() {
+  const vp = document.getElementById('minimapViewport');
+  if (!vp) return;
+  const sh = scrollLeft.scrollHeight || 1;
+  const ch = scrollLeft.clientHeight;
+  const st = scrollLeft.scrollTop;
+  const mapH = minimap.clientHeight;
+
+  const top = (st / sh) * mapH;
+  const height = (ch / sh) * mapH;
+  vp.style.top = top + 'px';
+  vp.style.height = height + 'px';
+}
+
+minimap.addEventListener('click', (e) => {
+  const rect = minimap.getBoundingClientRect();
+  const ratio = (e.clientY - rect.top) / rect.height;
+  scrollLeft.scrollTop = ratio * scrollLeft.scrollHeight - scrollLeft.clientHeight / 2;
+});
+
+// ─── Sync Scroll ───
+function handleScroll(source, target) {
+  if (!syncScroll || isScrolling) return;
+  isScrolling = true;
+  target.scrollTop = source.scrollTop;
+  updateMinimapViewport();
+  // Reposition connector SVG
+  connectorSvg.style.transform = `translateY(-${source.scrollTop}px)`;
+  requestAnimationFrame(() => isScrolling = false);
+}
+
+scrollLeft.addEventListener('scroll', () => handleScroll(scrollLeft, scrollRight));
+scrollRight.addEventListener('scroll', () => handleScroll(scrollRight, scrollLeft));
+
+// ─── Navigation ───
+function navigateChange(dir) {
+  if (!changeIndices.length) return;
+
+  if (dir === 1) {
+    currentChangeIdx = currentChangeIdx < changeIndices.length - 1 ? currentChangeIdx + 1 : 0;
+  } else {
+    currentChangeIdx = currentChangeIdx > 0 ? currentChangeIdx - 1 : changeIndices.length - 1;
+  }
+
+  updateChangeCounter();
+
+  const idx = changeIndices[currentChangeIdx];
+  const row = diffLeft.querySelector(`tr[data-idx="${idx}"]`);
+  if (row) {
+    // Clear previous highlights
+    diffLeft.querySelectorAll('.active-change').forEach(el => el.classList.remove('active-change'));
+    diffRight.querySelectorAll('.active-change').forEach(el => el.classList.remove('active-change'));
+
+    // Highlight current
+    diffLeft.querySelector(`tr[data-idx="${idx}"]`).classList.add('active-change');
+    diffRight.querySelector(`tr[data-idx="${idx}"]`).classList.add('active-change');
+
+    const offset = row.offsetTop - scrollLeft.clientHeight / 3;
+    scrollLeft.scrollTo({ top: offset, behavior: 'smooth' });
+  }
+}
+
+function updateChangeCounter() {
+  const total = changeIndices.length;
+  if (total === 0) {
+    changeCounter.textContent = '—';
+    btnPrev.disabled = true;
+    btnNext.disabled = true;
+  } else {
+    changeCounter.textContent = currentChangeIdx >= 0 ? `${currentChangeIdx + 1}/${total}` : `0/${total}`;
+    btnPrev.disabled = false;
+    btnNext.disabled = false;
+  }
+}
+
+// ─── Event Handlers ───
+btnCompare.addEventListener('click', () => {
+  if (!textLeft.value && !textRight.value) return;
+  renderDiff();
+});
+
+btnEdit.addEventListener('click', () => {
+  diffMode.classList.remove('active');
+  inputMode.classList.remove('hidden');
+  btnCompare.style.display = '';
+  btnEdit.style.display = 'none';
+});
+
+btnClear.addEventListener('click', () => {
+  textLeft.value = '';
+  textRight.value = '';
+  diffLeft.innerHTML = '';
+  diffRight.innerHTML = '';
+  diffMode.classList.remove('active');
+  inputMode.classList.remove('hidden');
+  btnCompare.style.display = '';
+  btnEdit.style.display = 'none';
+  changeIndices = [];
+  currentChangeIdx = -1;
+  updateChangeCounter();
+});
+
+btnSwap.addEventListener('click', () => {
+  const tmp = textLeft.value;
+  textLeft.value = textRight.value;
+  textRight.value = tmp;
+  if (diffMode.classList.contains('active')) renderDiff();
+});
+
+btnPrev.addEventListener('click', () => navigateChange(-1));
+btnNext.addEventListener('click', () => navigateChange(1));
+
+toggleSync.addEventListener('click', () => {
+  syncScroll = !syncScroll;
+  toggleSync.classList.toggle('active', syncScroll);
+});
+
+toggleCharDiff.addEventListener('click', () => {
+  charDiffEnabled = !charDiffEnabled;
+  toggleCharDiff.classList.toggle('active', charDiffEnabled);
+  if (diffMode.classList.contains('active')) renderDiff();
+});
+
+// Keyboard shortcuts
+document.addEventListener('keydown', (e) => {
+  if (e.ctrlKey && e.key === 'Enter') {
+    e.preventDefault();
+    if (diffMode.classList.contains('active')) {
+      btnEdit.click();
+    } else {
+      btnCompare.click();
+    }
+  }
+  if (diffMode.classList.contains('active')) {
+    if (e.key === 'ArrowDown' && (e.altKey || e.ctrlKey)) {
+      e.preventDefault();
+      navigateChange(1);
+    }
+    if (e.key === 'ArrowUp' && (e.altKey || e.ctrlKey)) {
+      e.preventDefault();
+      navigateChange(-1);
+    }
+  }
+});
+
+async function pasteClipboard(side) {
+  try {
+    const text = await navigator.clipboard.readText();
+    if (side === 'left') textLeft.value = text;
+    else textRight.value = text;
+  } catch(e) {
+    // Clipboard access denied
+  }
+}
+
+// ─── Load demo content ───
+textLeft.value = `function calculateTotal(items) {
+  let total = 0;
+  for (let i = 0; i < items.length; i++) {
+    total += items[i].price;
+  }
+  return total;
+}
+
+function formatCurrency(amount) {
+  return "$" + amount.toFixed(2);
+}
+
+// Process the order
+function processOrder(order) {
+  const total = calculateTotal(order.items);
+  const formatted = formatCurrency(total);
+  console.log("Order total: " + formatted);
+  return { total, formatted };
+}`;
+
+textRight.value = `function calculateTotal(items, taxRate = 0.1) {
+  let subtotal = 0;
+  for (const item of items) {
+    subtotal += item.price * item.quantity;
+  }
+  const tax = subtotal * taxRate;
+  return subtotal + tax;
+}
+
+function formatCurrency(amount, currency = "USD") {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency,
+  }).format(amount);
+}
+
+// Process the order with validation
+function processOrder(order) {
+  if (!order.items?.length) {
+    throw new Error("Order must contain items");
+  }
+  const total = calculateTotal(order.items, order.taxRate);
+  const formatted = formatCurrency(total);
+  console.log(\`Order total: \${formatted}\`);
+  return { total, formatted, processedAt: new Date() };
+}`;
+
+// Auto-compare on load
+setTimeout(renderDiff, 100);
+
+// Resize observer for connectors
+const resizeObs = new ResizeObserver(() => {
+  if (diffMode.classList.contains('active')) {
+    renderConnectors();
+    renderMinimap();
+  }
+});
+resizeObs.observe(connectorGutter);
+</script>
+</body>
+</html>
